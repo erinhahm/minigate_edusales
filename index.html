@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미니게이트 영업관리 — GitHub 통합 조회/편집</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{--navy:#1F3864;--blue:#2E5496;--green:#2E7D32;--red:#C62828;--amber:#F9A825;--gray:#9E9E9E;--bg:#F4F6FA;--card:#fff;--line:#E0E4EC;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Malgun Gothic','Apple SD Gothic Neo',Arial,sans-serif;background:var(--bg);color:#222;padding:18px;}
+  h1{color:var(--navy);font-size:20px;margin-bottom:2px;}
+  .sub{color:#777;font-size:12px;margin-bottom:12px;}
+  .cfgbar{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:12px;}
+  .cfgrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:7px;}
+  .cfgrow:last-child{margin-bottom:0;}
+  .cfgrow .lbl{font-size:11px;color:#555;font-weight:600;min-width:74px;}
+  .cfgrow input[type=text],.cfgrow input[type=password]{flex:1;min-width:160px;padding:6px 9px;border:1px solid var(--line);border-radius:7px;font-size:11.5px;}
+  .cfgbar select,.cfgbar button{padding:6px 11px;border:1px solid var(--line);border-radius:7px;font-size:12px;}
+  .cfgbar button{background:var(--blue);color:#fff;border:none;cursor:pointer;font-weight:600;}
+  .cfgbar button.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue);}
+  .cfgbar button.green{background:var(--green);}
+  details.help{margin-top:7px;font-size:11px;color:#777;}
+  details.help summary{cursor:pointer;color:var(--blue);font-weight:600;}
+  details.help code{background:#F0F2F7;padding:1px 5px;border-radius:4px;font-size:10.5px;}
+  .status{font-size:11px;margin-top:8px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;}
+  .live{color:var(--green);font-weight:600;}.stale{color:#bbb;}
+  .pulse{animation:pulse 1.4s infinite;}@keyframes pulse{0%{opacity:.4}50%{opacity:1}100%{opacity:.4}}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+  .tab{padding:8px 15px;border:1px solid var(--line);background:var(--card);border-radius:8px 8px 0 0;cursor:pointer;font-size:12.5px;font-weight:600;color:#666;}
+  .tab.active{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:11px;margin-bottom:12px;}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;}
+  .kpi .label{font-size:11px;color:#888;margin-bottom:4px;}.kpi .value{font-size:17px;font-weight:700;color:var(--navy);}
+  .kpi.warn .value{color:var(--red);}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+  @media(max-width:840px){.grid2{grid-template-columns:1fr;}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;}
+  .panel h2{font-size:13.5px;color:var(--navy);margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;}
+  .toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:9px;align-items:center;}
+  .toolbar input.search{flex:1;min-width:180px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;}
+  .toolbar button{padding:7px 12px;border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:7px;cursor:pointer;font-weight:600;font-size:12.5px;}
+  .toolbar button.edit{background:var(--amber);color:#fff;border:none;}
+  .toolbar button.save{background:var(--green);color:#fff;border:none;}
+  .tbl-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:11.5px;white-space:nowrap;}
+  th{background:var(--navy);color:#fff;padding:7px 8px;text-align:left;cursor:pointer;position:sticky;top:0;}
+  td{padding:6px 8px;border-bottom:1px solid var(--line);}td.num{text-align:right;}
+  tr:hover{background:#F8FAFD;}
+  td[contenteditable=true]{background:#FFFDF0;outline:1px dashed var(--amber);cursor:text;}
+  .badge{padding:2px 8px;border-radius:10px;font-size:10.5px;font-weight:700;}
+  .count{font-size:11px;color:#888;margin-top:7px;}.empty{padding:34px;text-align:center;color:#aaa;}
+  .alarm{padding:8px 11px;border-radius:8px;font-size:12px;margin-bottom:6px;}
+  .alarm.red{background:#FDECEA;border-left:4px solid var(--red);}.alarm.amber{background:#FFF8E1;border-left:4px solid var(--amber);}
+  .editbadge{font-size:10.5px;background:#FFF3CD;color:#856404;padding:2px 8px;border-radius:8px;font-weight:600;}
+  .dropzone{border:2px dashed #B4C6E7;border-radius:12px;background:#fff;padding:18px;margin-bottom:12px;text-align:center;transition:all .15s;}
+  .dropzone.drag{border-color:var(--green);background:#F1F8F1;}
+  .dz-icon{font-size:24px;margin-bottom:4px;}
+  .dz-main{font-size:13.5px;font-weight:600;color:var(--navy);margin-bottom:3px;}
+  .dz-sub{font-size:11.5px;color:#888;}
+  .dz-pick{background:var(--blue);color:#fff;border:none;padding:4px 10px;border-radius:6px;cursor:pointer;font-weight:600;font-size:11.5px;}
+  #uploadQueue{margin-bottom:12px;}
+  .uprow{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:12px;}
+  .uprow .fn{font-weight:600;color:var(--navy);}
+  .uprow .tag{font-size:10.5px;padding:2px 7px;border-radius:8px;background:#EEF2F9;color:#555;}
+  .uprow select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;font-size:11.5px;}
+  .uprow .commit{margin-left:auto;background:var(--green);color:#fff;border:none;padding:6px 12px;border-radius:7px;cursor:pointer;font-weight:600;font-size:12px;}
+  .uprow .cancel{background:#fff;color:#999;border:1px solid var(--line);padding:6px 10px;border-radius:7px;cursor:pointer;font-size:12px;}
+  .uprow.done{background:#F1F8F1;border-color:#C6EFCE;}
+  .uprow .msg{font-size:11px;color:#888;width:100%;}
+</style>
+</head>
+<body>
+  <h1>미니게이트 영업관리 — GitHub 통합 조회 / 편집</h1>
+  <div class="sub">GitHub Pages 호스팅 · CSV/엑셀 직접 로드 · <b>드래그&드롭 업로드 + 온라인 편집 → GitHub 커밋</b> · SharePoint 불필요 · 공개 저장소는 CORS 없음</div>
+
+  <div class="cfgbar">
+    <div class="cfgrow">
+      <span class="lbl">GitHub 저장소</span>
+      <input type="text" id="ghOwner" placeholder="owner (예: minigate)" style="max-width:160px;flex:0 0 auto;">
+      <span style="color:#999">/</span>
+      <input type="text" id="ghRepo" placeholder="repo (예: sales-dashboard)" style="max-width:200px;flex:0 0 auto;">
+      <input type="text" id="ghBranch" placeholder="branch" value="main" style="max-width:90px;flex:0 0 auto;">
+      <input type="text" id="ghPath" placeholder="data 경로 (예: data)" value="data" style="max-width:120px;flex:0 0 auto;">
+    </div>
+    <div class="cfgrow">
+      <span class="lbl">데이터 형식</span>
+      <select id="fmt">
+        <option value="csv" selected>CSV (가볍고 빠름·온라인편집 지원)</option>
+        <option value="xlsx">엑셀(.xlsx) (원본 그대로)</option>
+      </select>
+      <select id="interval">
+        <option value="0">자동갱신 끄기</option>
+        <option value="60">1분마다</option>
+        <option value="300" selected>5분마다</option>
+      </select>
+      <button onclick="connect()">연결 / 불러오기</button>
+      <button class="ghost" onclick="refreshNow()">새로고침</button>
+      <button class="ghost" onclick="saveCfg()">설정 저장</button>
+    </div>
+    <div class="cfgrow">
+      <span class="lbl">편집용 토큰</span>
+      <input type="password" id="ghToken" placeholder="(선택) GitHub Personal Access Token — 온라인 편집/커밋 시에만 필요">
+      <button class="ghost" onclick="saveToken()">토큰 기억</button>
+      <span style="font-size:10.5px;color:#aaa;">토큰은 이 브라우저에만 저장됩니다(서버 전송 없음)</span>
+    </div>
+    <details class="help"><summary>GitHub Pages 배포 · 토큰 발급 · 자동 push 안내</summary>
+      <div style="margin-top:6px;line-height:1.7;">
+      <b>1) 배포</b>: 이 <code>index.html</code>과 <code>data/</code> 폴더를 GitHub 저장소에 올리고, Settings → Pages → Branch를 <code>main /(root)</code>로 설정하면 <code>https://{owner}.github.io/{repo}/</code> 로 열립니다.<br>
+      <b>2) 조회만</b>: 공개 저장소면 토큰 없이 CSV/엑셀을 raw로 바로 읽습니다(CORS 없음).<br>
+      <b>3) 온라인 편집</b>: GitHub → Settings → Developer settings → Fine-grained token 발급(권한: 해당 repo의 <code>Contents: Read and write</code>). 위 "편집용 토큰"에 넣으면 표를 직접 고쳐 "GitHub에 저장"으로 커밋됩니다.<br>
+      <b>4) Excel 갱신</b>: 로컬에서 엑셀을 수정한 뒤, 위 <b>드래그&드롭 영역</b>에 끌어다 놓으면 GitHub에 바로 커밋됩니다(엑셀+CSV 자동 변환). SharePoint/Power Automate 없이 GitHub만으로 운영됩니다.
+      </div>
+    </details>
+    <div class="status">
+      <span id="liveState" class="stale"><span class="dot" style="background:#ccc"></span>대기 중</span>
+      <span id="st-contract" class="stale">계약 –</span>
+      <span id="st-budget" class="stale">예산 –</span>
+      <span id="st-forecast" class="stale">매출 –</span>
+    </div>
+  </div>
+
+  <div id="dropzone" class="dropzone">
+    <div class="dz-inner">
+      <div class="dz-icon">⬆️</div>
+      <div class="dz-main">엑셀(.xlsx) 또는 CSV 파일을 여기에 끌어다 놓으세요</div>
+      <div class="dz-sub">또는 <button class="dz-pick" onclick="document.getElementById('dzFile').click()">파일 선택</button> · 업로드하면 GitHub에 바로 저장(커밋)됩니다</div>
+      <input type="file" id="dzFile" accept=".xlsx,.xls,.csv" multiple style="display:none" onchange="handleFiles(this.files)">
+    </div>
+  </div>
+  <div id="uploadQueue"></div>
+
+  <div class="tabs">
+    <div class="tab active" data-t="contract" onclick="switchTab('contract')">영업계약 관리</div>
+    <div class="tab" data-t="budget" onclick="switchTab('budget')">3개월 예산</div>
+    <div class="tab" data-t="forecast" onclick="switchTab('forecast')">매출 Forecast/Actual</div>
+  </div>
+
+  <div id="view"><div class="empty">상단에 GitHub 저장소(owner/repo)를 입력하고 "연결"을 누르세요. 공개 저장소면 토큰 없이 바로 조회됩니다.</div></div>
+
+<script>
+const DATA={contract:null,budget:null,forecast:null};
+/* CSV 파일 매핑 */
+const CSV={contract:['contracts.csv'],budget:['budget_summary.csv','budget_detail.csv'],
+           forecast:['forecast_summary.csv','forecast_monthly.csv','forecast_quarterly.csv']};
+const XLSXF={contract:'미니게이트_영업계약관리.xlsx',budget:'미니게이트_3개월예산추정.xlsx',forecast:'미니게이트_매출Forecast_Actual.xlsx'};
+let curTab='contract', timer=null, lastUpdated={}, fileSha={}; // sha: 편집 커밋용
+const won=n=>n==null||n===''?'-':Number(n).toLocaleString('ko-KR');
+const M=v=>{v=String(v??'').replace(/[, ₩%]/g,'');return v===''||isNaN(v)?0:Number(v);};
+const pct=v=>(v*100).toFixed(1)+'%';
+const stat=a=>a>=1?'달성':a>=0.8?'주의':'미달';
+let sortState={};
+
+function gh(){return {owner:val('ghOwner'),repo:val('ghRepo'),branch:val('ghBranch')||'main',path:(val('ghPath')||'data').replace(/^\/|\/$/g,'')};}
+function val(id){return document.getElementById(id).value.trim();}
+function rawUrl(file){const g=gh();return `https://raw.githubusercontent.com/${g.owner}/${g.repo}/${g.branch}/${g.path}/${encodeURIComponent(file)}`;}
+function apiUrl(file){const g=gh();return `https://api.github.com/repos/${g.owner}/${g.repo}/contents/${g.path}/${encodeURIComponent(file)}?ref=${g.branch}`;}
+
+/* ───── 연결/폴링 ───── */
+function connect(){ if(!val('ghOwner')||!val('ghRepo')){alert('owner와 repo를 입력하세요');return;} startPolling(); }
+function startPolling(){
+  refreshNow();
+  const sec=+document.getElementById('interval').value;
+  if(timer)clearInterval(timer);
+  if(sec>0) timer=setInterval(refreshNow,sec*1000);
+}
+function setLive(txt,busy){const el=document.getElementById('liveState');el.className='live'+(busy?' pulse':'');el.innerHTML=`<span class="dot" style="background:${busy?'#F9A825':'#2E7D32'}"></span>${txt}`;}
+async function refreshNow(){
+  if(!val('ghOwner')||!val('ghRepo')){ if(!anyData()) return; }
+  setLive('GitHub에서 불러오는 중…',true);
+  const fmt=document.getElementById('fmt').value;
+  let ok=0;
+  for(const key of ['contract','budget','forecast']){
+    try{
+      if(fmt==='csv'){ await loadCsvSet(key); }
+      else { await loadXlsx(key); }
+      lastUpdated[key]=new Date(); mark(key,true); ok++;
+    }catch(e){ mark(key,false,e.message); }
+  }
+  setLive(ok?`불러오기 완료 ${new Date().toLocaleTimeString('ko-KR')}`:'실패 — owner/repo/공개여부 확인');
+  renderTab();
+}
+function anyData(){return DATA.contract||DATA.budget||DATA.forecast;}
+function mark(key,good,msg){const el=document.getElementById('st-'+key);const nm={contract:'계약',budget:'예산',forecast:'매출'}[key];
+  if(good) el.className='live',el.textContent=`${nm} ✓ ${lastUpdated[key]?lastUpdated[key].toLocaleTimeString('ko-KR'):''}`;
+  else el.className='stale',el.textContent=`${nm} ✕ ${msg||''}`;}
+
+/* ───── CSV 로드 ───── */
+async function fetchText(file){
+  const r=await fetch(rawUrl(file)+'?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return await r.text();
+}
+function parseCsv(text){return Papa.parse(text.trim(),{skipEmptyLines:true}).data;} // 2D array
+function findHeader(g,kw,kwcol){for(let r=0;r<g.length;r++){if(String(g[r][kwcol]).trim()===kw)return r;}return -1;}
+function rowsFrom(g,hr,blankcol,skip,stopAt,stopChars){
+  const heads=g[hr].map(x=>String(x).trim());const out=[];
+  for(let r=hr+1;r<g.length;r++){const k0=g[r][blankcol];if(k0===''||k0==null)continue;
+    const s0=String(k0).trim();
+    if(stopChars&&stopChars.indexOf(s0.charAt(0))>=0)break;
+    const joined=g[r].join('|');if(stopAt&&joined.includes(stopAt))break;
+    if(skip.some(s=>joined.includes(s)))continue;
+    const o={};heads.forEach((h,c)=>{if(h)o[h]=g[r][c];});out.push(o);}
+  return out;
+}
+async function loadCsvSet(key){
+  if(key==='contract'){
+    const g=parseCsv(await fetchText('contracts.csv'));const hr=findHeader(g,'계약번호',0);
+    DATA.contract={rows:rowsFrom(g,hr,0,[],null,null),_grid:g,_file:'contracts.csv'};
+  }else if(key==='budget'){
+    const gs=parseCsv(await fetchText('budget_summary.csv')),gd=parseCsv(await fetchText('budget_detail.csv'));
+    const hs=findHeader(gs,'대분류',1),hd=findHeader(gd,'세부 항목',2);
+    DATA.budget={summary:rowsFrom(gs,hs,1,[],'총 합계',null),detail:rowsFrom(gd,hd,2,['소계'],'총 예산 합계',null),_grid:gd,_file:'budget_detail.csv'};
+  }else{
+    const gd=parseCsv(await fetchText('forecast_summary.csv')),gm=parseCsv(await fetchText('forecast_monthly.csv')),gq=parseCsv(await fetchText('forecast_quarterly.csv'));
+    const hd=findHeader(gd,'세그먼트',1),hm=findHeader(gm,'세그먼트',0),hq=findHeader(gq,'세그먼트',0);
+    DATA.forecast={summary:rowsFrom(gd,hd,1,['전체'],null,['※','▣']),monthly:rowsFrom(gm,hm,0,[],'합계',null),quarterly:rowsFrom(gq,hq,0,[],null,null),_gridM:gm,_fileM:'forecast_monthly.csv'};
+  }
+}
+/* ───── 엑셀 로드 (raw) ───── */
+async function loadXlsx(key){
+  const r=await fetch(rawUrl(XLSXF[key])+'?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const wb=XLSX.read(new Uint8Array(await r.arrayBuffer()),{type:'array'});
+  if(key==='contract'){const g=sheetGrid(wb,'04_계약');const hr=findHeader(g,'계약번호',0);DATA.contract={rows:rowsFrom(g,hr,0,[],null,null)};}
+  else if(key==='budget'){const gs=sheetGrid(wb,'00_예산_요약'),gd=sheetGrid(wb,'01_예산_상세');const hs=findHeader(gs,'대분류',1),hd=findHeader(gd,'세부 항목',2);
+    DATA.budget={summary:rowsFrom(gs,hs,1,[],'총 합계',null),detail:rowsFrom(gd,hd,2,['소계'],'총 예산 합계',null)};}
+  else{const gd=sheetGrid(wb,'00_매출_대시보드'),gm=sheetGrid(wb,'01_매출_월별'),gq=sheetGrid(wb,'02_매출_분기별');
+    const hd=findHeader(gd,'세그먼트',1),hm=findHeader(gm,'세그먼트',0),hq=findHeader(gq,'세그먼트',0);
+    DATA.forecast={summary:rowsFrom(gd,hd,1,['전체'],null,['※','▣']),monthly:rowsFrom(gm,hm,0,[],'합계',null),quarterly:rowsFrom(gq,hq,0,[],null,null)};}
+}
+function sheetGrid(wb,sheet){const s=wb.Sheets[sheet];return s?XLSX.utils.sheet_to_json(s,{header:1,defval:''}):[];}
+
+/* ───── 탭/렌더 ───── */
+function switchTab(t){curTab=t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.t===t));renderTab();}
+function renderTab(){const V=document.getElementById('view');
+  if(!DATA[curTab]){V.innerHTML='<div class="empty">이 탭의 데이터가 아직 없습니다.</div>';return;}
+  if(curTab==='contract')V.innerHTML=viewContract();
+  else if(curTab==='budget'){V.innerHTML=viewBudget();drawBudgetChart();}
+  else {V.innerHTML=viewForecast();drawForecastCharts();}}
+
+/* ───── 계약 ───── */
+function viewContract(){
+  const d=(DATA.contract.rows||[]).filter(r=>r['계약번호']);
+  const est=d.reduce((a,r)=>a+M(r['추정매출(₩)']),0),act=d.reduce((a,r)=>a+M(r['실적매출누계(₩)']),0),adv=d.reduce((a,r)=>a+M(r['선수금잔액(₩)']),0);
+  const warn=d.filter(r=>String(r['계약상태']).match(/경고|주의|만료/)).length;
+  let kpi=`<div class="kpis">
+    <div class="kpi"><div class="label">총 계약 건수</div><div class="value">${d.length}</div></div>
+    <div class="kpi"><div class="label">추정매출 합계</div><div class="value">${won(est)}</div></div>
+    <div class="kpi"><div class="label">실적매출 합계</div><div class="value">${won(act)}</div></div>
+    <div class="kpi"><div class="label">선수금 잔액</div><div class="value">${won(adv)}</div></div>
+    <div class="kpi ${warn?'warn':''}"><div class="label">경고/주의</div><div class="value">${warn}</div></div></div>`;
+  const al=d.filter(r=>r['계약상태']&&r['계약상태']!=='정상');
+  let alarms=`<div class="panel"><h2>🔔 알람</h2>`+(al.length?al.map(r=>{const s=String(r['계약상태']);const cls=s.match(/경고|만료/)?'red':'amber';
+    return `<div class="alarm ${cls}"><b>${r['지사명']||r['지사코드']}</b> (${r['계약번호']}) — ${s} · 담당:${r['영업담당자명']||''}</div>`;}).join(''):'<div style="color:#888;font-size:12px">경고 대상 없음</div>')+`</div>`;
+  const cols=['계약번호','지사명','지역구코드','영업담당자명','계약상품명','납품유형','선수금(₩)','선수금잔액(₩)','추정매출(₩)','실적매출누계(₩)','달성률','계약종료일','계약상태'];
+  return kpi+alarms+tablePanel('contract','계약 리스트',d,cols.filter(c=>d[0]&&c in d[0]),'계약상태',DATA.contract._grid,DATA.contract._file);
+}
+/* ───── 예산 ───── */
+function viewBudget(){
+  const sum=(DATA.budget.summary||[]).filter(r=>r['대분류']),detail=(DATA.budget.detail||[]).filter(r=>r['세부 항목']);
+  window._bsum=sum;const tot=detail.reduce((a,r)=>a+M(r['3개월합계(₩)']),0);
+  let kpi=`<div class="kpis"><div class="kpi"><div class="label">3개월 총예산</div><div class="value">${won(tot)}</div></div>
+    <div class="kpi"><div class="label">예산 항목수</div><div class="value">${detail.length}</div></div>
+    <div class="kpi"><div class="label">대분류 수</div><div class="value">${sum.length}</div></div></div>`;
+  let chart=`<div class="grid2"><div class="panel"><h2>대분류별 예산 구성</h2><canvas id="bc" height="170"></canvas></div>
+    <div class="panel"><h2>대분류 요약</h2><div class="tbl-wrap"><table><thead><tr><th>대분류</th><th>3개월합계</th><th>구성비</th></tr></thead><tbody>`+
+    sum.map(r=>`<tr><td>${r['대분류']}</td><td class="num">${won(M(r['3개월합계']))}</td><td class="num">${typeof r['구성비']==='number'?pct(r['구성비']):(r['구성비']||'')}</td></tr>`).join('')+
+    `</tbody></table></div></div></div>`;
+  const cols=['대분류','세부 항목','단위','단가(₩)','2026-07(₩)','2026-08(₩)','2026-09(₩)','3개월합계(₩)','산출근거/비고'];
+  return kpi+chart+tablePanel('budget','예산 상세',detail,cols.filter(c=>detail[0]&&c in detail[0]),null,DATA.budget._grid,DATA.budget._file);
+}
+function drawBudgetChart(){const sum=window._bsum||[];const el=document.getElementById('bc');if(!el)return;
+  new Chart(el,{type:'doughnut',data:{labels:sum.map(r=>r['대분류']),datasets:[{data:sum.map(r=>M(r['3개월합계'])),backgroundColor:['#1F3864','#2E5496','#8EAADB','#B4C6E7','#D6DCE5']}]},options:{plugins:{legend:{position:'right'}}}});}
+/* ───── 매출 ───── */
+function viewForecast(){
+  const seg=(DATA.forecast.summary||[]).filter(r=>{const s=String(r['세그먼트']||'').trim();return s&&s!=='전체'&&s.charAt(0)!=='※'&&s.charAt(0)!=='▣';}).map(r=>{
+    const g=M(r['연초목표']),fc=M(r['Forecast']),ac=M(r['Actual(YTD)']);return {세그먼트:r['세그먼트'],연초목표:g,Forecast:fc,Actual:ac,달성률:g?ac/g:0,상태:stat(g?ac/g:0)};});
+  window._seg=seg;const tot=seg.reduce((a,s)=>({g:a.g+s.연초목표,f:a.f+s.Forecast,a:a.a+s.Actual}),{g:0,f:0,a:0});const tach=tot.g?tot.a/tot.g:0;
+  let kpi=`<div class="kpis"><div class="kpi"><div class="label">연초목표</div><div class="value">${won(tot.g)}</div></div>
+    <div class="kpi"><div class="label">Forecast</div><div class="value">${won(tot.f)}</div></div>
+    <div class="kpi"><div class="label">Actual(YTD)</div><div class="value">${won(tot.a)}</div></div>
+    <div class="kpi ${tach<0.8?'warn':''}"><div class="label">전체 달성률</div><div class="value">${pct(tach)}</div></div></div>`;
+  let charts=`<div class="grid2"><div class="panel"><h2>세그먼트별 목표 vs 실적</h2><canvas id="fc1" height="170"></canvas></div>
+    <div class="panel"><h2>세그먼트별 달성률</h2><canvas id="fc2" height="170"></canvas></div></div>`;
+  let rowsHtml=seg.map(s=>`<tr><td>${s.세그먼트}</td><td class="num">${won(s.연초목표)}</td><td class="num">${won(s.Forecast)}</td><td class="num">${won(s.Actual)}</td><td class="num">${pct(s.달성률)}</td><td><span class="badge" style="background:${s.상태==='달성'?'#C6EFCE':s.상태==='주의'?'#FFEB9C':'#FFC7CE'};color:${s.상태==='달성'?'#006100':s.상태==='주의'?'#9C6500':'#9C0006'}">${s.상태}</span></td></tr>`).join('');
+  let table=`<div class="panel"><h2>세그먼트 요약</h2><div class="toolbar"><button onclick="dl('forecast')">⬇ 엑셀 다운로드</button></div><div class="tbl-wrap"><table><thead><tr><th>세그먼트</th><th>연초목표</th><th>Forecast</th><th>Actual(YTD)</th><th>달성률</th><th>상태</th></tr></thead><tbody>${rowsHtml}<tr style="font-weight:700;background:#FCE4D6"><td>전체</td><td class="num">${won(tot.g)}</td><td class="num">${won(tot.f)}</td><td class="num">${won(tot.a)}</td><td class="num">${pct(tach)}</td><td><span class="badge" style="background:#FFC7CE;color:#9C0006">${stat(tach)}</span></td></tr></tbody></table></div>
+    <div style="font-size:11px;color:#888;margin-top:8px;">월별 실적은 <b>매출 월별 CSV</b>를 온라인 편집할 수 있습니다 ↓</div></div>`;
+  // 월별 편집 패널(매출 실적 입력용)
+  let monPanel='';
+  if(DATA.forecast._gridM){
+    monPanel=editGridPanel('forecast_monthly','매출 월별(편집 가능)',DATA.forecast._gridM,DATA.forecast._fileM);
+  }
+  return kpi+charts+table+monPanel;
+}
+function drawForecastCharts(){const seg=window._seg||[];const labels=seg.map(s=>s.세그먼트);const e1=document.getElementById('fc1'),e2=document.getElementById('fc2');if(!e1)return;
+  new Chart(e1,{type:'bar',data:{labels,datasets:[{label:'연초목표',data:seg.map(s=>s.연초목표),backgroundColor:'#B4C6E7'},{label:'Actual',data:seg.map(s=>s.Actual),backgroundColor:'#2E5496'}]},options:{plugins:{legend:{position:'bottom'}},scales:{y:{ticks:{callback:v=>(v/1e6)+'M'}}}}});
+  new Chart(e2,{type:'bar',data:{labels,datasets:[{label:'달성률',data:seg.map(s=>+(s.달성률*100).toFixed(1)),backgroundColor:seg.map(s=>s.달성률>=1?'#2E7D32':s.달성률>=0.8?'#F9A825':'#C62828')}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{ticks:{callback:v=>v+'%'}}}}});}
+
+/* ───── 공통 조회 테이블 (정렬·검색·편집토글) ───── */
+function tablePanel(key,title,data,cols,statusCol,grid,file){
+  window['_d_'+key]=data;window['_c_'+key]=cols;window['_s_'+key]=statusCol;window['_grid_'+key]=grid;window['_file_'+key]=file;
+  const head=cols.map(c=>`<th onclick="sortTbl('${key}','${c}')">${c}</th>`).join('');
+  const editBtn=(grid&&file)?`<button class="edit" onclick="toggleEdit('${key}')">✎ 온라인 편집</button>`:'';
+  return `<div class="panel"><h2><span>${title}</span></h2><div class="toolbar"><input class="search" id="q_${key}" placeholder="🔍 검색" oninput="filterTbl('${key}')">${editBtn}<button onclick="dl('${key}')">⬇ 엑셀 다운로드</button></div>
+    <div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody id="tb_${key}">${body(key,data,cols,statusCol)}</tbody></table></div>
+    <div class="count" id="cnt_${key}">${data.length}건</div></div>`;
+}
+function body(key,data,cols,sc){return data.map(r=>'<tr>'+cols.map(c=>{let v=r[c];
+  if(c===sc){const s=String(v||'');const col=s.includes('만료')?'#9E9E9E':s.match(/경고|미달/)?'#C62828':s.match(/주의/)?'#F9A825':'#2E7D32';return `<td><span class="badge" style="background:${col}22;color:${col}">${s}</span></td>`;}
+  const isn=M(v)>=1000;return `<td class="${isn?'num':''}">${isn?won(M(v)):(v??'')}</td>`;}).join('')+'</tr>').join('');}
+function filterTbl(key){const q=document.getElementById('q_'+key).value.toLowerCase();const data=window['_d_'+key],cols=window['_c_'+key],sc=window['_s_'+key];
+  const f=data.filter(r=>!q||cols.some(c=>String(r[c]??'').toLowerCase().includes(q)));
+  document.getElementById('tb_'+key).innerHTML=body(key,f,cols,sc);document.getElementById('cnt_'+key).textContent=f.length+' / '+data.length+'건';}
+function sortTbl(key,c){const data=window['_d_'+key],cols=window['_c_'+key],sc=window['_s_'+key];const k=key+c;sortState[k]=-(sortState[k]||1);const dir=sortState[k];
+  data.sort((a,b)=>{const x=a[c],y=b[c];if(M(x)||M(y))return (M(x)-M(y))*dir;return String(x??'').localeCompare(String(y??''),'ko')*dir;});
+  document.getElementById('tb_'+key).innerHTML=body(key,data,cols,sc);}
+function dl(key){let data=key==='forecast'?window._seg:window['_d_'+key];if(!data||!data.length){alert('데이터 없음');return;}
+  const ws=XLSX.utils.json_to_sheet(data);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'조회결과');XLSX.writeFile(wb,'미니게이트_'+key+'_'+new Date().toISOString().slice(0,10)+'.xlsx');}
+
+/* ───── 온라인 편집 (CSV 그리드 직접 수정 → GitHub 커밋) ───── */
+function toggleEdit(key){
+  if(document.getElementById('fmt').value!=='csv'){alert('온라인 편집은 CSV 형식에서만 지원됩니다. 데이터 형식을 CSV로 바꿔 연결하세요.');return;}
+  const grid=window['_grid_'+key],file=window['_file_'+key];
+  if(!grid){alert('편집용 CSV 그리드가 없습니다');return;}
+  showEditGrid(key+'_full', grid, file);
+}
+function editGridPanel(id,title,grid,file){
+  window['_eg_'+id]=grid; window['_ef_'+id]=file;
+  return `<div class="panel"><h2><span>${title} <span class="editbadge">편집 가능</span></span>
+    <span><button class="edit" onclick="renderEditGrid('${id}')">✎ 편집 시작</button> <button class="save" onclick="commitGrid('${id}')">💾 GitHub에 저장</button></span></h2>
+    <div class="tbl-wrap" id="egwrap_${id}"><div style="font-size:11.5px;color:#888;padding:8px;">"편집 시작"을 누르면 표를 직접 수정할 수 있습니다. 수정 후 "GitHub에 저장"으로 커밋됩니다(토큰 필요).</div></div></div>`;
+}
+function renderEditGrid(id){
+  const grid=window['_eg_'+id];if(!grid)return;
+  const wrap=document.getElementById('egwrap_'+id);
+  let html='<table><tbody>';
+  grid.forEach((row,r)=>{html+='<tr>'+row.map((cell,c)=>`<td contenteditable="true" data-r="${r}" data-c="${c}">${cell??''}</td>`).join('')+'</tr>';});
+  html+='</tbody></table>';
+  wrap.innerHTML=html;
+}
+function showEditGrid(id,grid,file){
+  window['_eg_'+id]=grid;window['_ef_'+id]=file;
+  // 새 패널을 view 끝에 추가
+  const V=document.getElementById('view');
+  const div=document.createElement('div');div.className='panel';
+  div.innerHTML=`<h2><span>온라인 편집: ${file} <span class="editbadge">편집 가능</span></span><span><button class="save" onclick="commitGrid('${id}')">💾 GitHub에 저장</button></span></h2><div class="tbl-wrap" id="egwrap_${id}"></div>`;
+  V.appendChild(div);
+  renderEditGrid(id);
+  div.scrollIntoView({behavior:'smooth'});
+}
+function gridToCsv(grid){return grid.map(row=>row.map(cell=>{const s=String(cell??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\n');}
+function collectGrid(id){
+  const wrap=document.getElementById('egwrap_'+id);if(!wrap)return null;
+  const grid=window['_eg_'+id].map(r=>r.slice());
+  wrap.querySelectorAll('td[contenteditable]').forEach(td=>{const r=+td.dataset.r,c=+td.dataset.c;grid[r][c]=td.innerText;});
+  return grid;
+}
+async function commitGrid(id){
+  const token=val('ghToken')||localStorage.getItem('mg_gh_token');
+  if(!token){alert('GitHub 토큰이 필요합니다. 상단 "편집용 토큰"에 입력하세요.');return;}
+  const file=window['_ef_'+id];const grid=collectGrid(id);if(!grid){alert('편집 그리드를 찾을 수 없습니다');return;}
+  const csv=gridToCsv(grid);
+  const g=gh();const url=`https://api.github.com/repos/${g.owner}/${g.repo}/contents/${g.path}/${encodeURIComponent(file)}`;
+  setLive('GitHub에 커밋 중…',true);
+  try{
+    // 현재 sha 조회
+    let sha=null;
+    const cur=await fetch(url+'?ref='+g.branch,{headers:{Authorization:'token '+token,Accept:'application/vnd.github+json'}});
+    if(cur.ok){const j=await cur.json();sha=j.sha;}
+    // base64 (UTF-8 BOM 포함해 Excel 호환)
+    const content=b64encode('\ufeff'+csv);
+    const res=await fetch(url,{method:'PUT',headers:{Authorization:'token '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+      body:JSON.stringify({message:`update ${file} via dashboard ${new Date().toISOString()}`,content,sha,branch:g.branch})});
+    if(!res.ok){const t=await res.text();throw new Error('HTTP '+res.status+' '+t.slice(0,120));}
+    setLive('커밋 완료 — 잠시 후 새로고침으로 반영');
+    alert('GitHub에 저장되었습니다.\nGitHub Pages/raw 반영까지 수십 초 걸릴 수 있습니다. "새로고침"으로 확인하세요.');
+  }catch(e){setLive('커밋 실패');alert('저장 실패: '+e.message);}
+}
+function b64encode(str){return btoa(unescape(encodeURIComponent(str)));}
+
+/* ───── 설정/토큰 저장 ───── */
+function saveCfg(){const cfg={o:val('ghOwner'),r:val('ghRepo'),b:val('ghBranch'),p:val('ghPath'),f:document.getElementById('fmt').value,i:document.getElementById('interval').value};
+  localStorage.setItem('mg_gh_cfg',JSON.stringify(cfg));alert('설정을 저장했습니다(이 브라우저).');}
+function loadCfg(){try{const c=JSON.parse(localStorage.getItem('mg_gh_cfg')||'{}');
+  if(c.o)document.getElementById('ghOwner').value=c.o;if(c.r)document.getElementById('ghRepo').value=c.r;
+  if(c.b)document.getElementById('ghBranch').value=c.b;if(c.p)document.getElementById('ghPath').value=c.p;
+  if(c.f)document.getElementById('fmt').value=c.f;if(c.i)document.getElementById('interval').value=c.i;}catch(e){}}
+function saveToken(){const t=val('ghToken');if(!t){alert('토큰을 입력하세요');return;}localStorage.setItem('mg_gh_token',t);alert('토큰을 이 브라우저에 저장했습니다.');}
+
+/* ═══════ 드래그&드롭 업로드 → GitHub 커밋 ═══════ */
+function b64fromBytes(bytes){let bin='';const arr=new Uint8Array(bytes);const chunk=0x8000;for(let i=0;i<arr.length;i+=chunk){bin+=String.fromCharCode.apply(null,arr.subarray(i,i+chunk));}return btoa(bin);}
+const XLSX_MAP={
+  '미니게이트_영업계약관리':{xlsx:'미니게이트_영업계약관리.xlsx',sheets:[['04_계약','contracts.csv']]},
+  '미니게이트_3개월예산추정':{xlsx:'미니게이트_3개월예산추정.xlsx',sheets:[['00_예산_요약','budget_summary.csv'],['01_예산_상세','budget_detail.csv']]},
+  '미니게이트_매출Forecast_Actual':{xlsx:'미니게이트_매출Forecast_Actual.xlsx',sheets:[['00_매출_대시보드','forecast_summary.csv'],['01_매출_월별','forecast_monthly.csv'],['02_매출_분기별','forecast_quarterly.csv']]}
+};
+function matchXlsx(name){const base=name.replace(/\.(xlsx|xls)$/i,'');for(const k in XLSX_MAP){if(base.includes(k)||k.includes(base))return XLSX_MAP[k];}return null;}
+let upSeq=0;
+function setupDropzone(){
+  const dz=document.getElementById('dropzone');if(!dz)return;
+  ['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();dz.classList.add('drag');}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();if(ev==='drop'||e.target===dz)dz.classList.remove('drag');}));
+  dz.addEventListener('drop',e=>handleFiles(e.dataTransfer.files));
+  window.addEventListener('dragover',e=>e.preventDefault());
+  window.addEventListener('drop',e=>{const dz2=document.getElementById('dropzone');if(e.target!==dz2&&dz2&&!dz2.contains(e.target))e.preventDefault();});
+}
+function handleFiles(files){if(!files||!files.length)return;for(const f of files)queueFile(f);}
+function queueFile(file){
+  const id='up'+(++upSeq);
+  const ext=file.name.split('.').pop().toLowerCase();
+  const isXlsx=(ext==='xlsx'||ext==='xls');
+  const xmap=isXlsx?matchXlsx(file.name):null;
+  const row=document.createElement('div');row.className='uprow';row.id=id;
+  let mode='';
+  if(isXlsx){
+    mode=`<select id="${id}_mode">${xmap?`<option value="both">엑셀 + CSV 변환 업로드 (권장)</option>`:''}<option value="xlsx">엑셀 원본만 업로드</option></select>`;
+  }else{
+    mode=`<select id="${id}_mode"><option value="csv">CSV로 업로드</option></select>
+      <span class="tag">저장 이름</span><input type="text" id="${id}_name" value="${file.name}" style="padding:5px 8px;border:1px solid var(--line);border-radius:6px;font-size:11.5px;width:190px;">`;
+  }
+  row.innerHTML=`<span class="fn">${file.name}</span>
+    <span class="tag">${isXlsx?'엑셀':'CSV'} · ${(file.size/1024).toFixed(0)}KB</span>
+    ${xmap?`<span class="tag" style="background:#E3F0E3;color:#2E7D32">인식됨</span>`:(isXlsx?`<span class="tag" style="background:#FDECEA;color:#C62828">미인식(원본만)</span>`:'')}
+    ${mode}
+    <button class="commit" onclick="commitUpload('${id}')">💾 GitHub에 저장</button>
+    <button class="cancel" onclick="document.getElementById('${id}').remove()">취소</button>
+    <span class="msg" id="${id}_msg"></span>`;
+  document.getElementById('uploadQueue').appendChild(row);
+  window['_upfile_'+id]={file,ext,isXlsx,xmap};
+}
+async function commitUpload(id){
+  const token=val('ghToken')||localStorage.getItem('mg_gh_token');
+  if(!token){alert('GitHub 토큰이 필요합니다. 상단 "편집용 토큰"에 입력하세요.');return;}
+  if(!val('ghOwner')||!val('ghRepo')){alert('상단에 owner/repo를 입력하세요.');return;}
+  const info=window['_upfile_'+id];if(!info)return;
+  const mode=document.getElementById(id+'_mode').value;
+  const msg=document.getElementById(id+'_msg');msg.textContent='업로드 준비 중…';
+  try{
+    const targets=[];
+    if(info.isXlsx){
+      const buf=await info.file.arrayBuffer();
+      if(mode==='xlsx'||mode==='both') targets.push({path:(info.xmap?info.xmap.xlsx:info.file.name),content:b64fromBytes(buf)});
+      if(mode==='both'&&info.xmap){
+        const wb=XLSX.read(new Uint8Array(buf),{type:'array'});
+        for(const [sheet,csvName] of info.xmap.sheets){
+          if(!wb.Sheets[sheet]){msg.textContent+=` (시트 ${sheet} 없음)`;continue;}
+          targets.push({path:csvName,content:b64encode('\ufeff'+sheetToCsv(wb.Sheets[sheet]))});
+        }
+      }
+    }else{
+      const text=await info.file.text();
+      const fn=(document.getElementById(id+'_name').value||info.file.name).trim();
+      const hasBom=text.charCodeAt(0)===0xFEFF;
+      targets.push({path:fn,content:b64encode(hasBom?text:'\ufeff'+text)});
+    }
+    let done=0;
+    for(const t of targets){msg.textContent=`커밋 중… ${t.path} (${done+1}/${targets.length})`;await putFile(t.path,t.content,token);done++;}
+    document.getElementById(id).classList.add('done');
+    msg.textContent=`✓ 완료: ${targets.map(t=>t.path).join(', ')} 커밋됨. 잠시 후 자동 새로고침됩니다.`;
+    setTimeout(refreshNow,1500);
+  }catch(e){msg.textContent='✕ 실패: '+e.message;}
+}
+function sheetToCsv(ws){
+  const grid=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+  return grid.filter(row=>row.some(c=>String(c).trim()!==''))
+    .map(row=>row.map(cell=>{const s=String(cell??'');return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\n');
+}
+async function putFile(path,b64content,token){
+  const g=gh();const url=`https://api.github.com/repos/${g.owner}/${g.repo}/contents/${g.path}/${encodeURIComponent(path)}`;
+  let sha=null;
+  const cur=await fetch(url+'?ref='+g.branch,{headers:{Authorization:'token '+token,Accept:'application/vnd.github+json'}});
+  if(cur.ok){const j=await cur.json();sha=j.sha;}
+  const body={message:`upload ${path} via dashboard ${new Date().toISOString()}`,content:b64content,branch:g.branch};
+  if(sha)body.sha=sha;
+  const res=await fetch(url,{method:'PUT',headers:{Authorization:'token '+token,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!res.ok){const t=await res.text();throw new Error('HTTP '+res.status+' '+t.slice(0,140));}
+  return res.json();
+}
+
+loadCfg();
+setupDropzone();
+window.addEventListener('load',()=>{const t=localStorage.getItem('mg_gh_token');if(t&&!val('ghToken'))document.getElementById('ghToken').value=t;
+  if(val('ghOwner')&&val('ghRepo')) startPolling();});
+</script>
+</body>
+</html>
