@@ -1,2 +1,2 @@
-# minigate_edusales
+# github_repo
 sales 
